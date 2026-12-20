@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Holiday Market & To-Do List</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Playfair Display for festive headings & Plus Jakarta Sans for clean UI -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Playfair Display"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        forest: {
+                            800: '#163a2b',
+                            900: '#0f291e',
+                            950: '#081811',
+                        },
+                        cranberry: {
+                            500: '#a62639',
+                            600: '#8b1e2e',
+                            700: '#701522',
+                        },
+                        gold: {
+                            300: '#f3d98b',
+                            400: '#e5be53',
+                            500: '#d4af37',
+                            600: '#aa8922',
+                        },
+                        cream: {
+                            50: '#fdfbf7',
+                            100: '#f7f3eb',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Snow Canvas */
+        #snow-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Subtle background texture gradient */
+        body {
+            background: radial-gradient(circle at top center, #1a4331 0%, #0f291e 50%, #07150f 100%);
+            min-height: 100vh;
+            color: #fdfbf7;
+            overflow-x: hidden;
+        }
+
+        /* Custom checkbox styling */
+        .festive-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 1.35rem;
+            height: 1.35rem;
+            border: 2px solid #d4af37;
+            border-radius: 0.45rem;
+            background-color: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            flex-shrink: 0;
+        }
+
+        .festive-checkbox:hover {
+            background-color: rgba(212, 175, 55, 0.15);
+            transform: scale(1.05);
+        }
+
+        .festive-checkbox:checked {
+            background-color: #8b1e2e;
+            border-color: #e5be53;
+        }
+
+        .festive-checkbox:checked::after {
+            content: '';
+            width: 0.4rem;
+            height: 0.72rem;
+            border: solid #fdfbf7;
+            border-width: 0 2.5px 2.5px 0;
+            transform: rotate(45deg) translate(-1px, -1px);
+            animation: checkmarkPop 0.2s ease-out forwards;
+        }
+
+        @keyframes checkmarkPop {
+            0% { transform: rotate(45deg) scale(0.4); opacity: 0; }
+            100% { transform: rotate(45deg) scale(1) translate(-1px, -1px); opacity: 1; }
+        }
+
+        /* Item completion strikethrough animation */
+        .item-text {
+            position: relative;
+            transition: color 0.3s ease, opacity 0.3s ease;
+        }
+
+        .item-completed .item-text {
+            color: #9ca3af;
+            opacity: 0.7;
+            text-decoration: line-through;
+            text-decoration-color: #d4af37;
+            text-decoration-thickness: 1.5px;
+        }
+
+        /* Card glass effect */
+        .holiday-card {
+            background: rgba(18, 48, 36, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(212, 175, 55, 0.25);
+            box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .holiday-card:hover {
+            border-color: rgba(212, 175, 55, 0.45);
+            box-shadow: 0 16px 35px -10px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        /* Smooth fade-in for newly added items */
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-slide-in {
+            animation: slideIn 0.25s ease-out forwards;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #081811;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #23533d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #d4af37;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-cranberry-600 selection:text-white">
+
+    <!-- Falling Snow Canvas -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- Main Container -->
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+
+        <!-- Festive Header -->
+        <header class="text-center mb-8 sm:mb-10">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cranberry-600/80 border border-gold-400/40 text-gold-300 text-xs sm:text-sm font-medium tracking-wider uppercase mb-4 shadow-md">
+                <span>❄️</span> December Edition <span>🎄</span>
+            </div>
+            <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl font-bold text-cream-50 tracking-tight drop-shadow-md">
+                Holiday Market & <span class="text-gold-400 italic">To-Do</span> List
+            </h1>
+            <p class="mt-3 text-cream-100/80 text-sm sm:text-base max-w-xl mx-auto">
+                Keep track of all your festive errands, grocery runs, and seasonal treats in one cozy place. Changes save automatically!
+            </p>
+        </header>
+
+        <!-- Progress Bar & Controls Bar -->
+        <section class="holiday-card rounded-2xl p-5 sm:p-6 mb-8">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                
+                <!-- Progress Section -->
+                <div class="flex-1 w-full">
+                    <div class="flex items-end justify-between mb-2">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-gold-400">Shopping Progress</span>
+                            <div class="text-lg sm:text-xl font-bold text-cream-50 mt-0.5" id="progress-text">
+                                0 of 0 items completed
+                            </div>
+                        </div>
+                        <span class="text-2xl font-serif font-bold text-gold-400" id="progress-percent">0%</span>
+                    </div>
+                    <!-- Progress Track -->
+                    <div class="w-full h-3.5 bg-forest-950/90 rounded-full overflow-hidden border border-gold-500/20 p-0.5">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-cranberry-600 via-cranberry-500 to-gold-400 rounded-full transition-all duration-500 ease-out" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2 lg:pt-0 lg:border-l lg:border-gold-500/20 lg:pl-6">
+                    <button onclick="openAddCategoryModal()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-semibold text-sm transition-all shadow-md hover:shadow-lg active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                        New Category
+                    </button>
+                    <button onclick="clearCompletedItems()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cranberry-600/90 hover:bg-cranberry-500 text-cream-50 border border-gold-400/25 font-medium text-sm transition-all shadow-md active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        Clear Completed
+                    </button>
+                    <button onclick="openResetModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-forest-900/90 hover:bg-forest-800 text-cream-100/80 hover:text-gold-300 border border-gold-500/20 font-medium text-sm transition-all active:scale-95" title="Reset to default list">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        <span class="hidden sm:inline">Reset</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Categories Grid -->
+        <main id="categories-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+            <!-- Category cards are dynamically injected here -->
+        </main>
+
+        <!-- Empty State (if all categories are deleted) -->
+        <div id="empty-state" class="hidden text-center py-16 holiday-card rounded-2xl">
+            <div class="text-5xl mb-4">🎁</div>
+            <h3 class="font-serif text-2xl text-gold-400 font-semibold mb-2">Your list is empty!</h3>
+            <p class="text-cream-100/70 mb-6">Add a new category or restore the default holiday grocery list.</p>
+            <button onclick="openAddCategoryModal()" class="px-5 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-semibold text-sm transition-all">
+                + Add Category
+            </button>
+        </div>
+
+        <!-- Footer -->
+        <footer class="mt-14 text-center text-cream-100/50 text-xs sm:text-sm pb-6">
+            <p>Wishing you warm holidays & effortless shopping ✨</p>
+        </footer>
+    </div>
+
+    <!-- Custom Modal: Add New Category -->
+    <div id="category-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="holiday-card rounded-2xl w-full max-w-md p-6 border border-gold-400/40 animate-slide-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-serif text-2xl font-bold text-gold-400">Add New Category</h3>
+                <button onclick="closeAddCategoryModal()" class="text-cream-100/60 hover:text-white p-1 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form onsubmit="handleAddCategory(event)" class="space-y-4">
+                <div>
+                    <label for="new-category-name" class="block text-sm font-medium text-cream-100/90 mb-1.5">Category Name</label>
+                    <input type="text" id="new-category-name" required placeholder="e.g., Target, Bakery, Gifts..." 
+                        class="w-full px-4 py-2.5 rounded-xl bg-forest-950/80 border border-gold-500/30 text-cream-50 placeholder-cream-100/40 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-cream-100/90 mb-1.5">Choose an Icon</label>
+                    <div class="flex flex-wrap gap-2" id="emoji-picker">
+                        <!-- Emoji buttons populated by JS -->
+                    </div>
+                </div>
+                <div class="flex justify-end gap-3 pt-3">
+                    <button type="button" onclick="closeAddCategoryModal()" class="px-4 py-2 rounded-xl bg-forest-900 text-cream-100/80 hover:bg-forest-800 text-sm font-medium transition-colors">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-forest-950 font-semibold text-sm transition-colors">
+                        Create Category
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Modal: Reset Confirmation -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="holiday-card rounded-2xl w-full max-w-md p-6 border border-cranberry-500/50 animate-slide-in">
+            <h3 class="font-serif text-2xl font-bold text-gold-400 mb-2">Reset List?</h3>
+            <p class="text-cream-100/80 text-sm mb-6">
+                This will restore the original pre-populated holiday grocery list and remove any custom changes or checkmarks.
+            </p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl bg-forest-900 text-cream-100/80 hover:bg-forest-800 text-sm font-medium transition-colors">
+                    Cancel
+                </button>
+                <button onclick="confirmResetList()" class="px-5 py-2 rounded-xl bg-cranberry-600 hover:bg-cranberry-500 text-white font-semibold text-sm transition-colors">
+                    Yes, Reset List
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-5 py-3 rounded-xl bg-forest-900/95 border border-gold-400/50 text-cream-50 text-sm font-medium shadow-2xl transition-all duration-300">
+        <span id="toast-icon">✨</span>
+        <span id="toast-message">Saved!</span>
+    </div>
+
+    <script>
+        /* ==========================================
+           DEFAULT DATA & STATE MANAGEMENT
+           ========================================== */
+        const STORAGE_KEY = 'festive_holiday_grocery_list_v1';
+
+        const DEFAULT_DATA = [
+            {
+                id: 'cat-asian-store',
+                title: 'Asian Store',
+                emoji: '🏮',
+                items: [
+                    { id: 'item-1', text: 'Cassava', completed: false },
+                    { id: 'item-2', text: 'Coconut milk', completed: false },
+                    { id: 'item-3', text: 'Evaporated milk (macapuno)', completed: false }
+                ]
+            },
+            {
+                id: 'cat-costco',
+                title: 'Costco',
+                emoji: '🎁',
+                items: [
+                    { id: 'item-4', text: 'Macarons', completed: false },
+                    { id: 'item-5', text: 'Simple gifts in bulk for everyone', completed: false },
+                    { id: 'item-6', text: 'Jasmine rice', completed: false },
+                    { id: 'item-7', text: '2x Sweet potato chips', completed: false },
+                    { id: 'item-8', text: 'Egg bites (the non-gouda ones)', completed: false },
+                    { id: 'item-9', text: 'Greek yogurt', completed: false }
+                ]
+            },
+            {
+                id: 'cat-getting-low',
+                title: 'Optional — Getting Low',
+                emoji: '🕯️',
+                items: [
+                    { id: 'item-10', text: 'Paper towels', completed: false },
+                    { id: 'item-11', text: 'Eggs', completed: false },
+                    { id: 'item-12', text: 'Milk', completed: false },
+                    { id: 'item-13', text: 'Brita filters', completed: false }
+                ]
+            },
+            {
+                id: 'cat-snacks',
+                title: 'Optional — Snacks',
+                emoji: '🍪',
+                items: [
+                    { id: 'item-14', text: 'Unreal chocolate coconut bars', completed: false },
+                    { id: 'item-15', text: 'Dubai chocolate', completed: false },
+                    { id: 'item-16', text: 'Avocado oil chips', completed: false },
+                    { id: 'item-17', text: 'Waffles', completed: false },
+                    { id: 'item-18', text: 'Coke Zero', completed: false },
+                    { id: 'item-19', text: 'Cereal - Chex Mix', completed: false },
+                    { id: 'item-20', text: 'Tortillas', completed: false },
+                    { id: 'item-21', text: 'Guac', completed: false }
+                ]
+            },
+            {
+                id: 'cat-general',
+                title: 'Optional — General',
+                emoji: '🎄',
+                items: [
+                    { id: 'item-22', text: 'Large body sized trash bags', completed: false }
+                ]
+            }
+        ];
+
+        const EMOJI_OPTIONS = ['🎄', '🎁', '❄️', '🍪', '🏮', '🕯️', '🦌', '⭐', '🛒', '🥂', '🧦', '🍫'];
+        let selectedEmoji = '🎄';
+        let categories = [];
+        let toastTimeout;
+
+        /* Load data from localStorage with safe fallback */
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        categories = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Error loading from localStorage:', e);
+            }
+            categories = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            saveData();
+        }
+
+        /* Save data to localStorage */
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(categories));
+            } catch (e) {
+                console.error('Error saving to localStorage:', e);
+            }
+        }
+
+        /* Generate unique ID */
+        function generateId(prefix = 'id') {
+            return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+        }
+
+        /* ==========================================
+           UI RENDERING
+           ========================================== */
+        function renderApp() {
+            const grid = document.getElementById('categories-grid');
+            const emptyState = document.getElementById('empty-state');
+
+            if (categories.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                grid.innerHTML = categories.map(cat => createCategoryCardHTML(cat)).join('');
+            }
+
+            updateProgress();
+        }
+
+        /* Build HTML string for a single category card */
+        function createCategoryCardHTML(cat) {
+            const completedCount = cat.items.filter(i => i.completed).length;
+            const totalCount = cat.items.length;
+            const allDone = totalCount > 0 && completedCount === totalCount;
+
+            const itemsHTML = cat.items.length === 0
+                ? `<li class="py-4 text-center text-sm italic text-cream-100/45">No items yet — add one below!</li>`
+                : cat.items.map(item => `
+                    <li class="group flex items-center justify-between gap-3 py-2.5 px-2.5 -mx-2 rounded-xl hover:bg-white/5 transition-colors ${item.completed ? 'item-completed' : ''}">
+                        <label class="flex items-center gap-3 flex-1 cursor-pointer select-none min-w-0">
+                            <input 
+                                type="checkbox" 
+                                class="festive-checkbox" 
+                                ${item.completed ? 'checked' : ''} 
+                                onchange="toggleItem('${cat.id}', '${item.id}')"
+                            >
+                            <span class="item-text text-sm sm:text-[15px] text-cream-50 break-words leading-snug">
+                                ${escapeHTML(item.text)}
+                            </span>
+                        </label>
+                        <button 
+                            onclick="removeItem('${cat.id}', '${item.id}')" 
+                            class="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 p-1.5 rounded-lg text-cream-100/50 hover:text-cranberry-500 hover:bg-white/10 transition-all flex-shrink-0"
+                            title="Remove item"
+                            aria-label="Remove ${escapeHTML(item.text)}"
+                        >
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                            </svg>
+                        </button>
+                    </li>
+                `).join('');
+
+            return `
+                <article class="holiday-card rounded-2xl p-5 flex flex-col animate-slide-in">
+                    <!-- Card Header -->
+                    <div class="flex items-start justify-between gap-2 pb-3.5 mb-3 border-b border-gold-500/20">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="text-2xl flex-shrink-0 drop-shadow" role="img" aria-label="icon">${cat.emoji}</span>
+                            <h2 class="font-serif text-xl font-bold text-gold-300 truncate ${allDone ? 'line-through opacity-75' : ''}">
+                                ${escapeHTML(cat.title)}
+                            </h2>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-shrink-0">
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${allDone ? 'bg-gold-500/20 text-gold-300 border border-gold-400/40' : 'bg-forest-950/70 text-cream-100/80 border border-gold-500/20'}">
+                                ${completedCount}/${totalCount}
+                            </span>
+                            <button 
+                                onclick="removeCategory('${cat.id}')" 
+                                class="p-1.5 rounded-lg text-cream-100/40 hover:text-cranberry-500 hover:bg-white/10 transition-colors"
+                                title="Delete category"
+                                aria-label="Delete ${escapeHTML(cat.title)}"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Items List -->
+                    <ul class="space-y-1 flex-1 mb-4">
+                        ${itemsHTML}
+                    </ul>
+
+                    <!-- Add Item Form -->
+                    <form onsubmit="handleAddItem(event, '${cat.id}')" class="mt-auto pt-3 border-t border-gold-500/15 flex gap-2">
+                        <input 
+                            type="text" 
+                            name="itemText"
+                            required
+                            placeholder="Add item..." 
+                            class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-forest-950/80 border border-gold-500/25 text-sm text-cream-50 placeholder-cream-100/40 focus:outline-none focus:border-gold-400 focus:ring-1 focus:ring-gold-400 transition-colors"
+                        >
+                        <button 
+                            type="submit" 
+                            class="px-3.5 py-2 rounded-xl bg-gold-500/90 hover:bg-gold-400 text-forest-950 font-bold text-sm transition-all shadow active:scale-95 flex-shrink-0"
+                            title="Add item"
+                        >
+                            +
+                        </button>
+                    </form>
+                </article>
+            `;
+        }
+
+        /* Update global progress bar and counter */
+        function updateProgress() {
+            let total = 0;
+            let completed = 0;
+
+            categories.forEach(cat => {
+                total += cat.items.length;
+                completed += cat.items.filter(i => i.completed).length;
+            });
+
+            const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+            document.getElementById('progress-text').textContent = `${completed} of ${total} item${total === 1 ? '' : 's'} completed`;
+            document.getElementById('progress-percent').textContent = `${percent}%`;
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+        }
+
+        /* Escape HTML to prevent XSS */
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        /* ==========================================
+           INTERACTIVE ACTIONS
+           ========================================== */
+        function toggleItem(catId, itemId) {
+            const cat = categories.find(c => c.id === catId);
+            if (!cat) return;
+            const item = cat.items.find(i => i.id === itemId);
+            if (!item) return;
+
+            item.completed = !item.completed;
+            saveData();
+            renderApp();
+        }
+
+        function handleAddItem(event, catId) {
+            event.preventDefault();
+            const input = event.target.elements.itemText;
+            const text = input.value.trim();
+            if (!text) return;
+
+            const cat = categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            cat.items.push({
+                id: generateId('item'),
+                text: text,
+                completed: false
+            });
+
+            saveData();
+            renderApp();
+            showToast(`Added "${text}" to ${cat.title}`, '✨');
+        }
+
+        function removeItem(catId, itemId) {
+            const cat = categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            cat.items = cat.items.filter(i => i.id !== itemId);
+            saveData();
+            renderApp();
+        }
+
+        function removeCategory(catId) {
+            const cat = categories.find(c => c.id === catId);
+            if (!cat) return;
+
+            categories = categories.filter(c => c.id !== catId);
+            saveData();
+            renderApp();
+            showToast(`Removed "${cat.title}" category`, '🗑️');
+        }
+
+        function clearCompletedItems() {
+            let removedCount = 0;
+            categories.forEach(cat => {
+                const before = cat.items.length;
+                cat.items = cat.items.filter(i => !i.completed);
+                removedCount += (before - cat.items.length);
+            });
+
+            if (removedCount === 0) {
+                showToast('No completed items to clear', '❄️');
+                return;
+            }
+
+            saveData();
+            renderApp();
+            showToast(`Cleared ${removedCount} completed item${removedCount === 1 ? '' : 's'}!`, '🎄');
+        }
+
+        /* ==========================================
+           MODALS & TOAST
+           ========================================== */
+        function initEmojiPicker() {
+            const container = document.getElementById('emoji-picker');
+            container.innerHTML = EMOJI_OPTIONS.map(emoji => `
+                <button 
+                    type="button" 
+                    onclick="selectEmoji('${emoji}')"
+                    class="emoji-btn w-10 h-10 text-xl rounded-xl border transition-all flex items-center justify-center ${emoji === selectedEmoji ? 'bg-gold-500/25 border-gold-400 scale-110' : 'bg-forest-950/70 border-gold-500/20 hover:bg-forest-800'}"
+                    data-emoji="${emoji}"
+                >
+                    ${emoji}
+                </button>
+            `).join('');
+        }
+
+        function selectEmoji(emoji) {
+            selectedEmoji = emoji;
+            document.querySelectorAll('.emoji-btn').forEach(btn => {
+                const isSelected = btn.dataset.emoji === emoji;
+                btn.className = `emoji-btn w-10 h-10 text-xl rounded-xl border transition-all flex items-center justify-center ${isSelected ? 'bg-gold-500/25 border-gold-400 scale-110' : 'bg-forest-950/70 border-gold-500/20 hover:bg-forest-800'}`;
+            });
+        }
+
+        function openAddCategoryModal() {
+            initEmojiPicker();
+            const modal = document.getElementById('category-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('new-category-name').focus();
+        }
+
+        function closeAddCategoryModal() {
+            const modal = document.getElementById('category-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('new-category-name').value = '';
+        }
+
+        function handleAddCategory(event) {
+            event.preventDefault();
+            const input = document.getElementById('new-category-name');
+            const title = input.value.trim();
+            if (!title) return;
+
+            categories.push({
+                id: generateId('cat'),
+                title: title,
+                emoji: selectedEmoji,
+                items: []
+            });
+
+            saveData();
+            renderApp();
+            closeAddCategoryModal();
+            showToast(`Added "${title}" category!`, selectedEmoji);
+        }
+
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetList() {
+            categories = JSON.parse(JSON.stringify(DEFAULT_DATA));
+            saveData();
+            renderApp();
+            closeResetModal();
+            showToast('List restored to default!', '🎁');
+        }
+
+        function showToast(message, icon = '✨') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            document.getElementById('toast-icon').textContent = icon;
+            
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2600);
+        }
+
+        /* ==========================================
+           SUBTLE FALLING SNOW ANIMATION
+           ========================================== */
+        function initSnow() {
+            const canvas = document.getElementById('snow-canvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            let flakes = [];
+
+            function resize() {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            }
+
+            function createFlakes() {
+                const count = Math.min(Math.floor(window.innerWidth / 22), 65);
+                flakes = Array.from({ length: count }, () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    radius: Math.random() * 2.4 + 0.8,
+                    speed: Math.random() * 0.7 + 0.25,
+                    drift: (Math.random() - 0.5) * 0.4,
+                    opacity: Math.random() * 0.5 + 0.15
+                }));
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, width, height);
+                
+                for (let f of flakes) {
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(255, 252, 240, ${f.opacity})`;
+                    ctx.fill();
+
+                    f.y += f.speed;
+                    f.x += f.drift;
+
+                    if (f.y > height) {
+                        f.y = -5;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width) f.x = 0;
+                    if (f.x < 0) f.x = width;
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener('resize', () => {
+                resize();
+                createFlakes();
+            });
+
+            resize();
+            createFlakes();
+            animate();
+        }
+
+        /* Initialize app on load */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderApp();
+            initSnow();
+        });
+    </script>
+</body>
+</html>
